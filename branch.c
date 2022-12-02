@@ -11,7 +11,7 @@
 
 
 #include "branch.h"
-
+#include <pthread.h>
 /*
  * allocate and initialize each branch.
  */
@@ -42,6 +42,8 @@ Branch_Init(Bank *bank, int numBranches, int numAccounts,
       Account_Init(bank, &branch->accounts[a], a, i, initialAmount);
       branch->balance += branch->accounts[a].balance;
     }
+  
+    pthread_mutex_init(&(branch->lock),NULL);
   }
 
   return 0;

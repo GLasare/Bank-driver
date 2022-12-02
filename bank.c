@@ -2,8 +2,8 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <assert.h>
-
-
+#include <semaphore.h>
+#include <pthread.h>
 #include "error.h"
 
 #include "bank.h"
@@ -29,6 +29,12 @@ Bank_Init(int numBranches, int numAccounts, AccountAmount initalAmount,
   Branch_Init(bank, numBranches, numAccounts, initalAmount);
   Report_Init(bank, reportingAmount, numWorkers);
 
+  bank->currentWorkers = numWorkers;
+  sem_init(&(bank->dailyReportLock),0,0);
+  pthread_mutex_init(&(bank->lastReportLock),NULL);
+  pthread_mutex_init(&(bank->currentReportLock),NULL);
+  pthread_mutex_init(&(bank->banklock),NULL);
+
   return bank;
 }
 
@@ -38,9 +44,9 @@ Bank_Init(int numBranches, int numAccounts, AccountAmount initalAmount,
  */
 int
 Bank_Balance(Bank *bank, AccountAmount *balance)
-{
+{ 
   assert(bank->branches);
-
+  pthread_mutex_lock(&(bank->banklock));
   AccountAmount bankTotal = 0;
   for (unsigned int branch = 0; branch < bank->numberBranches; branch++) {
     AccountAmount branchBalance;
@@ -52,7 +58,7 @@ Bank_Balance(Bank *bank, AccountAmount *balance)
   }
 
   *balance = bankTotal;
-
+  pthread_mutex_unlock(&(bank->banklock));
   return 0;
 }
 
@@ -61,7 +67,8 @@ Bank_Balance(Bank *bank, AccountAmount *balance)
  */
 int
 Bank_Validate(Bank *bank)
-{
+{ 
+  //sem_wait(bank->banklock);
   assert(bank->branches);
   int err = 0;
 
@@ -71,6 +78,7 @@ Bank_Validate(Bank *bank)
       err = berr;
     }
   }
+  //sem_post(bank->banklock);
   return err;
 }
 
@@ -80,7 +88,7 @@ Bank_Validate(Bank *bank)
  */
 int
 Bank_Compare(Bank *bank1, Bank *bank2)
-{
+{ 
   int err = 0;
   if (bank1->numberBranches != bank2->numberBranches) {
     fprintf(stderr, "Bank num branches mismatch\n");

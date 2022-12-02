@@ -1,12 +1,18 @@
 #ifndef _BANK_H
 #define _BANK_H
 
-
+#include <semaphore.h>
+#include <pthread.h>
 
 typedef struct Bank {
   unsigned int numberBranches;
   struct       Branch  *branches;
   struct       Report  *report;
+  pthread_mutex_t currentReportLock;
+  pthread_mutex_t lastReportLock;
+  pthread_mutex_t banklock;
+  sem_t dailyReportLock;
+  int currentWorkers;
 } Bank;
 
 #include "account.h"

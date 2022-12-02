@@ -11,6 +11,7 @@ typedef struct Branch {
   AccountAmount balance;
   int numberAccounts;
   Account   *accounts;
+  pthread_mutex_t lock;
 } Branch;
 
 

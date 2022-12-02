@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <inttypes.h>
-
+#include <pthread.h>
 
 #include "error.h"
 #include "debug.h"
@@ -71,9 +71,11 @@ int
 Report_Transfer(Bank *bank, int workerNum, AccountNumber accountNum,
                 AccountAmount amount)
 {
+  pthread_mutex_lock(&(bank->currentReportLock));
   // Compute the absolute amount of the transfer; withdrawals come in as negative numbers.
   AccountAmount amountAbs = (amount < 0) ? -amount : amount;   Y;
   if (amountAbs < reportingAmount) {
+    pthread_mutex_unlock(&(bank->currentReportLock));
     return 0;  // Too small to report.
   }
 
@@ -82,12 +84,14 @@ Report_Transfer(Bank *bank, int workerNum, AccountNumber accountNum,
 
   if (r >= MAX_NUM_REPORTS) {
       // We've run out of report storage for the bank
+      pthread_mutex_unlock(&(bank->currentReportLock));
       return 0;
   }
 
   if (rpt->dailyData[r].numLogEntries >= MAX_LOG_ENTRIES) {
     // Current report is full, mark it as overflowed and return.
     rpt->dailyData[r].hasOverflowed = 1;
+    pthread_mutex_unlock(&(bank->currentReportLock));
     return 0;
   }
   // Add the record to the end of the log of records.
@@ -95,7 +99,7 @@ Report_Transfer(Bank *bank, int workerNum, AccountNumber accountNum,
   rpt->dailyData[r].transferLog[ent].accountNum = accountNum; Y;
   rpt->dailyData[r].transferLog[ent].transferSize = amount;   Y;
   rpt->dailyData[r].numLogEntries = ent + 1; Y;
-
+  pthread_mutex_unlock(&(bank->currentReportLock));
   return 0;
 }
 
@@ -105,23 +109,45 @@ Report_Transfer(Bank *bank, int workerNum, AccountNumber accountNum,
  */
 int
 Report_DoReport(Bank *bank, int workerNum)
-{
+{ 
+  pthread_mutex_lock(&(bank->lastReportLock));
+  bank->currentWorkers--;
+  if(bank->currentWorkers != 0){
+    pthread_mutex_unlock(&(bank->lastReportLock));
+    sem_wait(&(bank->dailyReportLock));
+    return 0;
+  }
+
   Report *rpt = bank->report;
 
   assert(rpt); Y;
 
-  if (rpt->numReports >= MAX_NUM_REPORTS) {
+
+  if (rpt->numReports >= MAX_NUM_REPORTS) {   
+
+      for(int i = 0; i < numWorkers-1; i++){
+        sem_post(&(bank->dailyReportLock));
+      }
+      bank->currentWorkers = numWorkers; 
+      pthread_mutex_unlock(&(bank->lastReportLock));
       // We've run out of report storage for the bank
       return -1;
   }
-
+  
   /*
    * Store the overall bank balance for the report.
    */
+
   int err = Bank_Balance(bank, &rpt->dailyData[rpt->numReports].balance); Y;
   int oldNumReports = rpt->numReports; Y;
   rpt->numReports = oldNumReports + 1; Y;
-
+  
+  for(int i = 0; i < numWorkers-1; i++){
+    sem_post(&(bank->dailyReportLock));
+  }
+  bank->currentWorkers = numWorkers; 
+  pthread_mutex_unlock(&(bank->lastReportLock));
+    
   return err;
 }
 

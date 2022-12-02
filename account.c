@@ -3,12 +3,12 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <assert.h>
-
+#include <semaphore.h>
 #include "teller.h"
 #include "account.h"
 #include "error.h"
 #include "debug.h"
-
+#include <pthread.h>
 #include "branch.h"
 #include "report.h"
 
@@ -29,7 +29,7 @@ Account_Init(Bank *bank, Account *account, int id, int branch,
       account->balance = -1;
     }
   }
-
+  pthread_mutex_init(&(account->accountSem),NULL);
 }
 
 /*
