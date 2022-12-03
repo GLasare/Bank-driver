@@ -29,11 +29,11 @@ Bank_Init(int numBranches, int numAccounts, AccountAmount initalAmount,
   Branch_Init(bank, numBranches, numAccounts, initalAmount);
   Report_Init(bank, reportingAmount, numWorkers);
 
-  bank->currentWorkers = numWorkers;
   sem_init(&(bank->dailyReportLock),0,0);
   pthread_mutex_init(&(bank->lastReportLock),NULL);
   pthread_mutex_init(&(bank->currentReportLock),NULL);
   pthread_mutex_init(&(bank->banklock),NULL);
+  bank->currentWorkers = numWorkers;
 
   return bank;
 }

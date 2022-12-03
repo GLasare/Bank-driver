@@ -44,6 +44,7 @@ Branch_Init(Bank *bank, int numBranches, int numAccounts,
     }
   
     pthread_mutex_init(&(branch->lock),NULL);
+    pthread_mutex_init(&(branch->balanceLock),NULL);
   }
 
   return 0;
@@ -56,12 +57,15 @@ int
 Branch_UpdateBalance(Bank *bank, BranchID branchID, AccountAmount change)
 {
   assert(bank->branches);  Y;
+  pthread_mutex_lock(&(bank->branches[branchID].balanceLock));
   if (branchID >= bank->numberBranches) {
-    return -1;
+    pthread_mutex_unlock(&(bank->branches[branchID].balanceLock));
+    return -1; 
   }
+
   AccountAmount oldBalance = bank->branches[branchID].balance; Y;
   bank->branches[branchID].balance = oldBalance + change; Y;
-
+  pthread_mutex_unlock(&(bank->branches[branchID].balanceLock));
   return 0;
 }
 
@@ -73,12 +77,14 @@ Branch_Balance(Bank *bank, BranchID branchID, AccountAmount *balance)
 {
 
   assert(bank->branches);
-
+  pthread_mutex_lock(&(bank->branches[branchID].balanceLock));
   if (branchID >= bank->numberBranches) {
+    pthread_mutex_unlock(&(bank->branches[branchID].balanceLock));
     return -1;
   }
 
   *balance = bank->branches[branchID].balance;  Y;
+  pthread_mutex_unlock(&(bank->branches[branchID].balanceLock));
   /* It should be the case that the balance of a branch matches the sum 
    * of all the accounts in the branch.  The following routine validates 
    * this assumption but is far too expense to run in normal operation. 

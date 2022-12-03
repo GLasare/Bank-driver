@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include "teller.h"
 #include "account.h"
+#include "account.c"
 #include "error.h"
 #include "debug.h"
 #include "bank.h"
@@ -14,6 +15,7 @@
 /*
  * deposit money into an account
  */
+
 int
 Teller_DoDeposit(Bank *bank, AccountNumber accountNum, AccountAmount amount)
 {
@@ -30,7 +32,11 @@ Teller_DoDeposit(Bank *bank, AccountNumber accountNum, AccountAmount amount)
   pthread_mutex_lock(&(account->accountSem));
   int branchID = AccountNum_GetBranchID(accountNum);
   pthread_mutex_lock(&(bank->branches[branchID].lock));
+
+  pthread_mutex_lock(&(bank->banklock));
   Account_Adjust(bank,account, amount, 1);
+  pthread_mutex_unlock(&(bank->banklock));
+  
   pthread_mutex_unlock(&(bank->branches[branchID].lock));
   pthread_mutex_unlock(&(account->accountSem));
   return ERROR_SUCCESS;
@@ -56,14 +62,16 @@ Teller_DoWithdraw(Bank *bank, AccountNumber accountNum, AccountAmount amount)
   int BranchID = AccountNum_GetBranchID(accountNum);
   pthread_mutex_lock(&(account->accountSem));
   pthread_mutex_lock(&(bank->branches[BranchID].lock));
-
   if (amount > Account_Balance(account)) {
       pthread_mutex_unlock(&(account->accountSem));
       pthread_mutex_unlock(&(bank->branches[BranchID].lock));
     return ERROR_INSUFFICIENT_FUNDS;
   }
 
+  pthread_mutex_lock(&(bank->banklock));
   Account_Adjust(bank,account, -amount, 1);
+  pthread_mutex_unlock(&(bank->banklock));
+
   pthread_mutex_unlock(&(account->accountSem));
   pthread_mutex_unlock(&(bank->branches[BranchID].lock));
   return ERROR_SUCCESS;
@@ -152,10 +160,11 @@ Teller_DoTransfer(Bank *bank, AccountNumber srcAccountNum,
     return ERROR_INSUFFICIENT_FUNDS;
   }
 
-
+  pthread_mutex_lock(&(bank->banklock));
   Account_Adjust(bank, srcAccount, -amount, updateBranch);
   Account_Adjust(bank, dstAccount, amount, updateBranch);
-  
+  pthread_mutex_unlock(&(bank->banklock));
+
   pthread_mutex_unlock(&(srcAccount->accountSem));
   pthread_mutex_unlock(&(dstAccount->accountSem));
   return ERROR_SUCCESS;
