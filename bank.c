@@ -30,6 +30,7 @@ Bank_Init(int numBranches, int numAccounts, AccountAmount initalAmount,
   Report_Init(bank, reportingAmount, numWorkers);
 
   sem_init(&(bank->dailyReportLock),0,0);
+  sem_init(&(bank->lock),0,0);
   pthread_mutex_init(&(bank->lastReportLock),NULL);
   pthread_mutex_init(&(bank->currentReportLock),NULL);
   pthread_mutex_init(&(bank->banklock),NULL);

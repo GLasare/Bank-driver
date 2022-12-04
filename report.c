@@ -115,6 +115,7 @@ Report_DoReport(Bank *bank, int workerNum)
   if(bank->currentWorkers != 0){
     pthread_mutex_unlock(&(bank->lastReportLock));
     sem_wait(&(bank->dailyReportLock));
+    sem_post(&(bank->lock));
     return 0;
   }
 
@@ -127,6 +128,10 @@ Report_DoReport(Bank *bank, int workerNum)
 
       for(int i = 0; i < numWorkers-1; i++){
         sem_post(&(bank->dailyReportLock));
+      }
+      
+      for(int i = 0; i < numWorkers-1; i++){
+        sem_wait(&(bank->lock));
       }
       bank->currentWorkers = numWorkers; 
       pthread_mutex_unlock(&(bank->lastReportLock));
@@ -144,6 +149,9 @@ Report_DoReport(Bank *bank, int workerNum)
   
   for(int i = 0; i < numWorkers-1; i++){
     sem_post(&(bank->dailyReportLock));
+  }
+  for(int i = 0; i < numWorkers-1; i++){
+    sem_wait(&(bank->lock));
   }
   bank->currentWorkers = numWorkers; 
   pthread_mutex_unlock(&(bank->lastReportLock));

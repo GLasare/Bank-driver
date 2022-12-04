@@ -12,6 +12,7 @@ typedef struct Bank {
   pthread_mutex_t lastReportLock;
   pthread_mutex_t banklock;
   sem_t dailyReportLock;
+  sem_t lock;
   int currentWorkers;
 } Bank;
 
